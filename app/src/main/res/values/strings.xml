@@ -83,6 +83,10 @@
     <string name="stream">Network stream</string>
     <string name="open_local_video">Open local video</string>
     <string name="error_loading_links_toast">Error Loading Links</string>
+    <string name="error_file_io_toast">Error occurred when writing to the file. Try setting a new download directory.</string>
+    <string name="error_file_unknown_toast">Error occurred when downloading the file. Try again.</string>
+    <string name="error_file_invalid_toast">Download source is invalid. Try another source.</string>
+    <string name="error_settings_invalid_toast">Invalid download settings.</string>
     <string name="links_reloaded_toast">Links Reloaded</string>
     <string name="download_storage_text">Internal Storage</string>
     <string name="app_dubbed_text">Dub</string>
@@ -158,6 +162,11 @@
     <string name="swipe_to_change_settings_des">Slide up or down on the left or right side to change brightness or volume</string>
     <string name="autoplay_next_settings">Autoplay next episode</string>
     <string name="autoplay_next_settings_des">Start the next episode when the current one ends</string>
+    <string name="auto_skip_popup_settings">Auto skip</string>
+    <string name="auto_skip_popup_settings_des">Automatically skip openings and endings after a countdown. Cancel by tapping the screen or pressing any key.</string>
+    <string name="auto_skip_countdown_settings">Auto-skip countdown (Seconds)</string>
+    <string name="auto_skip_countdown_settings_des">How long to wait before automatically skipping. Set to 0 to skip instantly</string>
+    <string name="auto_skip_types_settings">Auto-skip types</string>
     <string name="start_paused_settings">Start videos paused</string>
     <string name="start_paused_settings_des">Reduce stress when selecting sources</string>
     <string name="double_tap_to_seek_settings">Double tap to seek</string>
@@ -582,6 +591,19 @@
     <string name="download_all_plugins_from_repo">Warning: CloudStream does not take any responsibility for using third-party extensions and does not provide any support for them!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Disabled)</string>
     <string name="tracks">Tracks</string>
+    <string name="compressor">Compressor</string>
+    <string name="compressor_setting">Dynamic Range Compressor</string>
+    <string name="compressor_setting_summary">Show compressor controls in the player (helps balance loud/quiet audio)</string>
+    <string name="compressor_on">On</string>
+    <string name="compressor_on_format">On · %1$d dB / +%2$d dB</string>
+    <string name="compressor_off">Off</string>
+    <string name="compressor_preset_light">Light</string>
+    <string name="compressor_preset_dialog">Dialogue Boost</string>
+    <string name="compressor_preset_heavy">Heavy</string>
+    <string name="compressor_threshold_label">Threshold: %d dB</string>
+    <string name="compressor_makeup_label">Makeup Gain: +%d dB</string>
+    <string name="compressor_threshold_hint">Sounds louder than %d dB get turned down</string>
+    <string name="compressor_makeup_hint">Turns up the overall volume by +%d dB</string>
     <string name="audio_tracks">Audio tracks</string>
     <string name="video_tracks">Video tracks</string>
     <string name="apply_on_restart">Restart the app to see changes.</string>
@@ -615,6 +637,7 @@
     <string name="skip_type_credits">Credits</string>
     <string name="skip_type_preview">Preview</string>
     <string name="skip_type_intro">Intro</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
     <string name="clear_history">Clear history</string>
     <string name="history">History</string>
     <string name="enable_skip_op_from_database_des">Show skip popups for opening/ending</string>
@@ -785,7 +808,12 @@
     <string name="debrid_optional_title">About Debrid Services</string>
     <string name="debrid_optional_des">Debrid services are optional accelerators. The local torrent engine works without them. Enable debrids only if you have subscriptions and want faster startup on popular torrents.</string>
     <string name="software_decoding">Software decoding</string>
+    <string name="hardware_decoding">Hardware decoding</string>
+    <string name="hardware_then_software_decoding">Prefer Hardware over Software</string>
+    <string name="software_decoding_video">Video software decoding</string>
+    <string name="software_decoding_audio">Audio software decoding</string>
     <string name="software_decoding_desc">Software decoding enables the player to play video files not supported by your device, but may cause laggy or unstable playback on high resolution.</string>
+    <string name="software_decoding_audio_desc">Audio software decoding enables more audio formats, fixes some no audio issues</string>
     <string name="volume_exceeded_100">Volume has exceeded 100%</string>
     <string name="slide_up_again_to_exceed_100">Slide up again to go beyond 100%</string>
     <string name="update_plugins">Update Plugins</string>
@@ -818,6 +846,9 @@
     <string name="speedup_title">LongPress Speed Toggle</string>
     <string name="speedup_summary">Hold to get 2x speed</string>
     <string name="edit_profile_image_title">Edit Profile Image</string>
+    <string name="edit_profile_image_url">Url</string>
+    <string name="edit_profile_image_picker">Image picker</string>
+    <string name="edit_profile_image_default">Default images</string>
     <string name="edit_profile_image_hint">Enter Profile Image URL</string>
     <string name="edit_profile_image_error_empty">No URL Found</string>
     <string name="edit_profile_image_error_invalid">Invalid URL or Image</string>
@@ -863,4 +894,7 @@
     <string name="widget_continue_watching_description">Quick access to the shows and movies you were watching</string>
     <string name="widget_continue_watching_poster_desc">Poster</string>
     <string name="widget_continue_watching_episode_format" formatted="true">S%1$d E%2$d</string>
+    <string name="installed_plugins">Installed plugins</string>
+    <string name="tunneled_playback">Tunneled playback</string>
+    <string name="tunneled_playback_desc">Tunneled playback may improve stuttering on 4k videos, but may also cause playback issues on unsupported devices</string>
 </resources>
