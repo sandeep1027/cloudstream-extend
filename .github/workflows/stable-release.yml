@@ -1,0 +1,64 @@
+name: Stable release build
+
+# Builds the stable flavor (package com.lagradost.cloudstream3), signs it with the
+# release key and uploads it as a workflow artifact. Publishing the GitHub release
+# is a separate, manual step so the APK can be checked first.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v5
+
+    - name: Build unsigned stable APK
+      run: ./gradlew assembleStableRelease
+      env:
+        SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+        SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
+        TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+        MDL_API_KEY: ${{ secrets.MDL_API_KEY }}
+        MAL_KEY: ${{ secrets.MAL_KEY }}
+        ANILIST_KEY: ${{ secrets.ANILIST_KEY }}
+
+    - name: Align and sign
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      run: |
+        set -euo pipefail
+        BT=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
+        KS="${RUNNER_TEMP}/release.keystore"
+        echo "${KEYSTORE_BASE64}" | base64 --decode > "${KS}"
+        IN=$(ls app/build/outputs/apk/stable/release/*.apk | head -1)
+        mkdir -p out
+        "${BT}/zipalign" -f -p 4 "${IN}" out/aligned.apk
+        "${BT}/apksigner" sign --ks "${KS}" --ks-key-alias key0 \
+          --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+          --out out/cloudstream-extend-stable.apk out/aligned.apk
+        "${BT}/apksigner" verify --print-certs out/cloudstream-extend-stable.apk
+        rm -f "${KS}" out/aligned.apk
+
+    - name: Upload APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: stable-apk
+        path: out/cloudstream-extend-stable.apk
+        if-no-files-found: error
