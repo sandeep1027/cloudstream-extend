@@ -183,6 +183,7 @@ object RealDebrid {
 
         return try {
             val (cleanMagnet, preferredFile) = parseFileHint(link.url)
+            val episode = EpisodeMatch.parseHint(link.url)
             val infoHash = INFO_HASH_PATTERN.find(cleanMagnet)
                 ?.groupValues?.get(1)?.uppercase(Locale.ROOT)
 
@@ -206,7 +207,7 @@ object RealDebrid {
 
             // 4. Select files if needed
             if (torrentInfo.status == STATUS_WAITING_FILES_SELECTION) {
-                selectFiles(context, apiKey, torrentId, torrentInfo, preferredFile)
+                selectFiles(context, apiKey, torrentId, torrentInfo, preferredFile, episode)
             }
 
             // 5. Wait for download to complete
@@ -319,11 +320,17 @@ object RealDebrid {
         apiKey: String,
         torrentId: String,
         info: RdTorrentInfo,
-        preferredFile: Int?
+        preferredFile: Int?,
+        episode: EpisodeMatch.Target? = null
     ) {
-        // Select the preferred file or the largest video file
+        val episodeFile = if (preferredFile == null && episode != null) {
+            EpisodeMatch.pick(info.files, episode, { it.path }, { it.bytes })
+        } else null
+        // Select the preferred file, the requested episode, or the largest video file
         val filesToSelect = if (preferredFile != null && preferredFile < info.files.size) {
             listOf(preferredFile)
+        } else if (episodeFile != null) {
+            listOf(episodeFile.id)
         } else {
             // Find largest video file
             val videoFiles = info.files.filter { file ->

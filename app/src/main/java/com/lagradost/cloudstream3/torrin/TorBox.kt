@@ -262,6 +262,7 @@ object TorBox {
 
         return try {
             val (cleanMagnet, preferredFile) = parseFileHint(link.url)
+            val episode = EpisodeMatch.parseHint(link.url)
             val infoHash = INFO_HASH_PATTERN.find(cleanMagnet)
                 ?.groupValues?.get(1)?.uppercase(Locale.ROOT)
                 ?: run {
@@ -336,7 +337,7 @@ object TorBox {
             }
 
             // 5. Get stream link
-            val streamLink = buildStreamLink(context, baseUrl, apiKey, finished, preferredFile)
+            val streamLink = buildStreamLink(context, baseUrl, apiKey, finished, preferredFile, episode)
                 ?: return null
 
             // 6. Cache the result
@@ -490,14 +491,15 @@ object TorBox {
         baseUrl: String,
         apiKey : String,
         torrent: TbTorrent,
-        preferredFile: Int?
+        preferredFile: Int?,
+        episode: EpisodeMatch.Target? = null
     ): ExtractorLink? {
         val files = torrent.files.orEmpty()
         if (files.isEmpty()) {
             DebridLogger.torboxW(context, "torrent ${torrent.id} completed but has no files")
             return null
         }
-        val best = selectFile(files, preferredFile)
+        val best = selectFile(files, preferredFile, episode)
             ?: run {
                 DebridLogger.torboxW(context, "no video-like file in torrent ${torrent.id}")
                 return null
@@ -555,11 +557,15 @@ object TorBox {
     private fun idQuery(id: Double): String =
         if (id % 1.0 == 0.0) id.toLong().toString() else id.toString()
 
-    /** Picks the file to stream: the hinted index first (episode selection),
-     * then the largest video-like file, then the largest file of all. */
-    private fun selectFile(files: List<TbFile>, preferred: Int?): TbFile? {
+    /** Picks the file to stream: the hinted index first, then the hinted
+     * episode by file name, then the largest video-like file, then the
+     * largest file of all. */
+    private fun selectFile(files: List<TbFile>, preferred: Int?, episode: EpisodeMatch.Target? = null): TbFile? {
         if (files.isEmpty()) return null
         files.getOrNull(preferred ?: -1)?.let { return it }
+        if (episode != null) {
+            EpisodeMatch.pick(files, episode, { it.name }, { it.size.toLong() })?.let { return it }
+        }
         return files
             .filter {
                 it.mimetype.startsWith("video") ||

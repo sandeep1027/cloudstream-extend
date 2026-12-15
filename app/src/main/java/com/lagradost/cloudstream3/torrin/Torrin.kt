@@ -162,6 +162,7 @@ object Torrin {
 
         return try {
             val (cleanMagnet, preferredFile) = parseFileHint(link.url)
+            val episode = EpisodeMatch.parseHint(link.url)
             val infoHash = INFO_HASH_PATTERN.find(cleanMagnet)
                 ?.groupValues?.get(1)?.uppercase(Locale.ROOT)
 
@@ -184,7 +185,7 @@ object Torrin {
             val completed = waitForCompletion(context, baseUrl, apiKey, job, timeoutMs) ?: return null
 
             // 4. Build stream link
-            val streamLink = buildStreamLink(context, completed, preferredFile) ?: return null
+            val streamLink = buildStreamLink(context, completed, preferredFile, episode) ?: return null
 
             // 5. Cache the result
             if (infoHash != null) {
@@ -320,7 +321,12 @@ object Torrin {
      * first (episode selection for multi-file torrents); otherwise the
      * largest video-like file wins.
      */
-    private suspend fun buildStreamLink(context: Context, job: TorrinJob, preferredFile: Int?): ExtractorLink? {
+    private suspend fun buildStreamLink(
+        context: Context,
+        job: TorrinJob,
+        preferredFile: Int?,
+        episode: EpisodeMatch.Target? = null,
+    ): ExtractorLink? {
         val streams = job.streamUrls.orEmpty()
             .filter { it.signedUrl.isNotBlank() }
         if (streams.isEmpty()) {
@@ -334,9 +340,10 @@ object Torrin {
         val preferred = preferredName
             ?.let { name -> streams.firstOrNull { it.fileName.equals(name, ignoreCase = true) } }
 
-        // Otherwise prefer the largest video-like file, falling back to the
-        // largest stream.
+        // Otherwise the requested episode by file name, then the largest
+        // video-like file, falling back to the largest stream.
         val best = preferred
+            ?: episode?.let { EpisodeMatch.pick(streams, it, { s -> s.fileName }, { s -> s.size }) }
             ?: streams
                 .filter { it.fileName.substringAfterLast('.').lowercase(Locale.ROOT) in VIDEO_EXTENSIONS }
                 .maxByOrNull { it.size }
