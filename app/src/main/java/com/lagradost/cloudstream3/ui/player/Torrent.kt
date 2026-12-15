@@ -241,16 +241,36 @@ object Torrent {
      * timeout expires. Returns true when the target is reached. The caller can
      * still proceed to playback on timeout; the pre-buffer is a best effort to
      * reduce initial stuttering.
+     *
+     * [onStall] is called once each time the wait is judged stuck, with the
+     * likely reason, so the user is told why nothing is happening.
      */
     @Throws
-    suspend fun prebuffer(hash: String, targetBytes: Long = 10L * 1024 * 1024): Boolean {
+    suspend fun prebuffer(
+        hash: String,
+        targetBytes: Long = 10L * 1024 * 1024,
+        onStall: ((TorrentStall) -> Unit)? = null,
+    ): Boolean {
         if (TORRENT_SERVER_URL.isEmpty()) {
             throw ErrorLoadingException("Not initialized")
         }
         val deadline = System.currentTimeMillis() + PREBUFFER_TIMEOUT_MS
+        val watch = TorrentStallWatch()
+        var reported = TorrentStall.NONE
         while (System.currentTimeMillis() < deadline) {
             val status = get(hash)
             val buffered = status.preloadedBytes ?: 0L
+            val stall = watch.observe(
+                now = System.currentTimeMillis(),
+                stat = status.stat,
+                activePeers = status.activePeers ?: 0,
+                downloadSpeed = status.downloadSpeed ?: 0.0,
+                progress = maxOf(buffered, status.loadedSize ?: 0L),
+            )
+            if (stall != reported) {
+                reported = stall
+                if (stall != TorrentStall.NONE) onStall?.invoke(stall)
+            }
             if (buffered >= targetBytes) {
                 Log.i(TAG, "Pre-buffered $buffered bytes (target $targetBytes)")
                 return true
