@@ -12,6 +12,7 @@ import android.os.Looper
 import android.util.Log
 import android.util.Rational
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
@@ -80,6 +81,7 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.MainActivity.Companion.deleteFileOnExit
+import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.USER_AGENT
@@ -1823,7 +1825,16 @@ class CS3IPlayer : IPlayer {
                     .getInt("torrent_prebuffer_mb_key", 10)
                 if (hash != null && prebufferMb > 0) {
                     try {
-                        Torrent.prebuffer(hash, prebufferMb.toLong() * 1024 * 1024)
+                        Torrent.prebuffer(hash, prebufferMb.toLong() * 1024 * 1024) { stall ->
+                            CommonActivity.showToast(
+                                when (stall) {
+                                    TorrentStall.NO_PEERS -> R.string.torrent_stall_no_peers
+                                    TorrentStall.GETTING_INFO -> R.string.torrent_stall_getting_info
+                                    else -> R.string.torrent_stall_no_data
+                                },
+                                Toast.LENGTH_LONG
+                            )
+                        }
                     } catch (t: Throwable) {
                         // Pre-buffer is best-effort; log but don't block playback
                         Log.w("CS3IPlayer", "Pre-buffer failed", t)
