@@ -10,6 +10,9 @@ import androidx.preference.PreferenceManager
  * Logging is controlled by a preference toggle in Settings → Player → Debrid.
  * When disabled, only warnings and errors are logged. When enabled, all
  * debrid operations (API calls, timing, cache hits/misses) are logged.
+ *
+ * Every message and stack trace goes through [redactLog] first, so magnets,
+ * signed URLs, API tokens and similar never reach logcat or a shared log.
  */
 object DebridLogger {
 
@@ -31,61 +34,61 @@ object DebridLogger {
     // ─── Torrin ──────────────────────────────────────────────────────────────
 
     fun torrinD(context: Context, message: String) {
-        if (isEnabled(context)) Log.d(TAG_TORRIN, message)
+        if (isEnabled(context)) Log.d(TAG_TORRIN, redactLog(message))
     }
 
     fun torrinI(context: Context, message: String) {
-        Log.i(TAG_TORRIN, message)
+        Log.i(TAG_TORRIN, redactLog(message))
     }
 
     fun torrinW(context: Context, message: String) {
-        Log.w(TAG_TORRIN, message)
+        Log.w(TAG_TORRIN, redactLog(message))
     }
 
     fun torrinW(context: Context, message: String, throwable: Throwable) {
-        Log.w(TAG_TORRIN, message, throwable)
+        Log.w(TAG_TORRIN, redactLog(message + "\n" + Log.getStackTraceString(throwable)))
     }
 
     // ─── TorBox ──────────────────────────────────────────────────────────────
 
     fun torboxD(context: Context, message: String) {
-        if (isEnabled(context)) Log.d(TAG_TORBOX, message)
+        if (isEnabled(context)) Log.d(TAG_TORBOX, redactLog(message))
     }
 
     fun torboxI(context: Context, message: String) {
-        Log.i(TAG_TORBOX, message)
+        Log.i(TAG_TORBOX, redactLog(message))
     }
 
     fun torboxW(context: Context, message: String) {
-        Log.w(TAG_TORBOX, message)
+        Log.w(TAG_TORBOX, redactLog(message))
     }
 
     fun torboxW(context: Context, message: String, throwable: Throwable) {
-        Log.w(TAG_TORBOX, message, throwable)
+        Log.w(TAG_TORBOX, redactLog(message + "\n" + Log.getStackTraceString(throwable)))
     }
 
     // ─── RealDebrid ──────────────────────────────────────────────────────────
 
     fun realDebridD(context: Context, message: String) {
-        if (isEnabled(context)) Log.d(TAG_REALDEBRID, message)
+        if (isEnabled(context)) Log.d(TAG_REALDEBRID, redactLog(message))
     }
 
     fun realDebridI(context: Context, message: String) {
-        Log.i(TAG_REALDEBRID, message)
+        Log.i(TAG_REALDEBRID, redactLog(message))
     }
 
     fun realDebridW(context: Context, message: String) {
-        Log.w(TAG_REALDEBRID, message)
+        Log.w(TAG_REALDEBRID, redactLog(message))
     }
 
     fun realDebridW(context: Context, message: String, throwable: Throwable) {
-        Log.w(TAG_REALDEBRID, message, throwable)
+        Log.w(TAG_REALDEBRID, redactLog(message + "\n" + Log.getStackTraceString(throwable)))
     }
 
     // ─── Cache ───────────────────────────────────────────────────────────────
 
     fun cacheD(context: Context, message: String) {
-        if (isEnabled(context)) Log.d(TAG_CACHE, message)
+        if (isEnabled(context)) Log.d(TAG_CACHE, redactLog(message))
     }
 
     // ─── Timing ──────────────────────────────────────────────────────────────
