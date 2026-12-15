@@ -1,7 +1,9 @@
 package com.lagradost.cloudstream3.ui.settings
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.os.Bundle
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +33,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -39,9 +41,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,21 +49,30 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.CommonActivity.activity
+import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.DataStoreHelper.profileImages
 import com.lagradost.cloudstream3.utils.GitInfo.currentCommitHash
@@ -92,6 +100,18 @@ import java.util.Locale
 import java.util.TimeZone
 
 object SettingsFragmentScreen : Screen {
+    fun <I> ActivityResultLauncher<I>.launchSafe(input : I, options: ActivityOptionsCompat? = null) {
+        try {
+            this.launch(input = input, options = options)
+        } catch (_ : ActivityNotFoundException) {
+            showToast(R.string.app_not_found_error)
+        } catch (t : Throwable) {
+            /** This should not ever happen, but again Java is wack */
+            showToast(t.toString())
+            logError(t)
+        }
+    }
+
     val screens = persistentListOf(
         SettingsNavigation(
             title = R.string.category_general,
@@ -290,40 +310,54 @@ object SettingsFragmentScreen : Screen {
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
-    fun SettingsSearch(textFieldState : TextFieldState) {
+    fun SettingsSearch(textFieldState: TextFieldState) {
         var hasFocus by remember { mutableStateOf(false) }
-        var collapsing by remember { mutableStateOf(false) }
+        var isWritable by remember { mutableStateOf(false) }
         val focusProgress by animateFloatAsState(targetValue = if (hasFocus) 1.0f else 0.0f)
-        val keyboardController = LocalSoftwareKeyboardController.current
+        val focusManager = LocalFocusManager.current
         val focusRequester = remember { FocusRequester() }
-
-        fun collapseSearch() {
-            if (collapsing) return
-            collapsing = true
-            textFieldState.edit { replace(0, length, "") }
-            keyboardController?.hide()
-            hasFocus = false
-        }
-
+        val isTv = isLayout(TV)
         TextField(
             state = textFieldState,
             keyboardOptions = KeyboardOptions.Default.copy(
                 imeAction = ImeAction.Search,
-                // This option is bugged on compose, making it unable to open at all
-                // showKeyboardOnFocus = false
+                /**
+                 * We do not want to pull up the keyboard when navigating to the item on TV, therefore
+                 * we listen to when the TV user presses some key to "extra" focus it
+                 *
+                 * showKeyboardOnFocus is somewhat bugged, so need to change this to true when you
+                 * press it, as otherwise no keyboard will show even with keyboardController
+                 * */
+                showKeyboardOnFocus = if (isTv) isWritable else true
             ),
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp - 12.dp * focusProgress)
-                .focusOutline(enabled = isLayout(TV), CircleShape)
+                .focusOutline(enabled = isTv, CircleShape)
                 .onFocusChanged { newFocus ->
-                    if (newFocus.hasFocus && !collapsing) {
-                        hasFocus = true
-                    } else if (!newFocus.hasFocus) {
-                        hasFocus = false
-                        collapsing = false
+                    hasFocus = newFocus.hasFocus
+                    /** Loss of focus -> readonly */
+                    if (!newFocus.hasFocus) {
+                        isWritable = false
                     }
-                }.focusRequester(focusRequester),
+                }
+                .focusRequester(focusRequester)
+                .onPreviewKeyEvent { keyEvent ->
+                    if (isWritable || !isTv || !hasFocus || keyEvent.type != KeyEventType.KeyUp) {
+                        return@onPreviewKeyEvent false
+                    }
+
+                    /** Focus + press once -> writable */
+                    return@onPreviewKeyEvent when (keyEvent.key) {
+                        Key.Enter, Key.DirectionCenter, Key.NumPadEnter, Key.Spacebar -> {
+                            isWritable = true
+                            true
+                        }
+
+                        else -> false
+                    }
+                },
             placeholder = {
                 Text(text = stringResource(R.string.search_hint))
             },
@@ -347,7 +381,10 @@ object SettingsFragmentScreen : Screen {
                     label = "leftsearch",
                 ) { value ->
                     if (value) {
-                        IconButton(onClick = { collapseSearch() }) {
+                        IconButton(onClick = {
+                            textFieldState.edit { replace(0, length, "") }
+                            focusManager.clearFocus()
+                        }) {
                             Icon(
                                 painter = painterResource(R.drawable.keyboard_arrow_left_24px),
                                 contentDescription = null
@@ -355,7 +392,6 @@ object SettingsFragmentScreen : Screen {
                         }
                     } else {
                         IconButton(onClick = {
-                            collapsing = false
                             focusRequester.requestFocus()
                         }) {
                             Icon(
@@ -372,7 +408,9 @@ object SettingsFragmentScreen : Screen {
                     label = "rightsearch",
                 ) { value ->
                     if (value) {
-                        IconButton(onClick = { collapseSearch() }) {
+                        IconButton(onClick = {
+                            textFieldState.edit { replace(0, length, "") }
+                        }) {
                             Icon(
                                 painter = painterResource(R.drawable.close_24px),
                                 contentDescription = null
@@ -383,17 +421,7 @@ object SettingsFragmentScreen : Screen {
             },
         )
 
-        BackHandler(enabled = hasFocus || collapsing) {
-            collapseSearch()
-        }
-
-        LaunchedEffect(collapsing) {
-            if (collapsing) {
-                kotlinx.coroutines.delay(300)
-                collapsing = false
-            }
-        }
-
+        val keyboardController = LocalSoftwareKeyboardController.current
         DisposableEffect(Unit) {
             onDispose {
                 keyboardController?.hide()
